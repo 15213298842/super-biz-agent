@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: super-biz-agent
+    runtime: python
+    buildCommand: pip install -e .
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.0
+      - key: APP_NAME
+        value: SuperBizAgent
+      - key: DEBUG
+        value: "False"
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 9900
+      - key: DASHSCOPE_API_KEY
+        sync: false
+      - key: DASHSCOPE_API_BASE
+        value: https://dashscope.aliyuncs.com/compatible-mode/v1
+      - key: DASHSCOPE_MODEL
+        value: qwen-max
+      - key: DASHSCOPE_EMBEDDING_MODEL
+        value: text-embedding-v4
+      - key: MILVUS_HOST
+        value: ""
+      - key: MILVUS_PORT
+        value: 19530
+      - key: MILVUS_TIMEOUT
+        value: 10000
+      - key: RAG_TOP_K
+        value: 3
+      - key: RAG_MODEL
+        value: qwen-max
+      - key: CHUNK_MAX_SIZE
+        value: 800
+      - key: CHUNK_OVERLAP
+        value: 100
+      - key: MCP_CLS_TRANSPORT
+        value: streamable-http
+      - key: MCP_CLS_URL
+        value: ""
+      - key: MCP_MONITOR_TRANSPORT
+        value: streamable-http
+      - key: MCP_MONITOR_URL
+        value: ""
+      - key: PROMETHEUS_BASE_URL
+        value: ""
+      - key: PROMETHEUS_REQUEST_TIMEOUT
+        value: 10.0

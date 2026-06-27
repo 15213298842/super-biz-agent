@@ -1,0 +1,39 @@
+{
+  "project": {
+    "name": "智能OnCall助手",
+    "operation": "create",
+    "deviceType": "desktop",
+    "replicationMode": "high-fidelity",
+    "designRead": "chat application / internal ops team / professional restrained / information-dense / avoid cluttered multi-hue",
+    "designDials": {
+      "layoutVariance": 2,
+      "motionIntensity": 2,
+      "visualDensity": 3
+    }
+  },
+  "designSource": {
+    "operatingMode": "library-bound",
+    "libraryIdentity": {
+      "name": "苹果",
+      "id": "dl_builtin_apple",
+      "version": null,
+      "scope": "built-in-global",
+      "path": "c:\\Users\\wangjing\\.trae-cn\\design_libraries\\dl_builtin_apple",
+      "versionSource": "metadata.json"
+    },
+    "brandCssPath": "c:\\Users\\wangjing\\.trae-cn\\design_libraries\\dl_builtin_apple\\colors_and_type.css"
+  },
+  "pages": [
+    {
+      "nodeId": "page-oncall-chat",
+      "title": "智能OnCall助手",
+      "htmlSrc": "pages/oncall-chat.html",
+      "pageIndex": 1,
+      "pageType": "information-dense",
+      "visualNorthStar": "Clean Gemini-like chat interface with Apple design system tokens: sidebar navigation, centered welcome state, rounded input with mode selector, streaming message support"
+    }
+  ],
+  "assets": [],
+  "wiringPlan": [],
+  "hiddenInteractionPlan": []
+}
