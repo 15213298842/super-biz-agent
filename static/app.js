@@ -1,9 +1,7 @@
 // SuperBizAgent 前端应用
 class SuperBizAgentApp {
     constructor() {
-        // 支持通过环境变量或全局配置设置 API 地址
-        // 部署时可通过 window.API_BASE_URL 覆盖
-        this.apiBaseUrl = (typeof window !== 'undefined' && window.API_BASE_URL) || '/api';
+        this.apiBaseUrl = 'http://localhost:9900/api';
         this.currentMode = 'quick'; // 'quick' 或 'stream'
         this.sessionId = this.generateSessionId();
         this.isStreaming = false;
