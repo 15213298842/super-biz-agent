@@ -1,0 +1,216 @@
+# SuperBizAgent 云端完整部署 docker-compose
+# 包含：Nginx + FastAPI + Milvus + MCP 服务（全功能）
+# 使用方式：
+#   1. 复制 .env.example 为 .env 并配置 DASHSCOPE_API_KEY
+#   2. 修改 nginx/nginx.conf 中的 server_name 为你的域名
+#   3. 执行：docker compose -f docker-compose.cloud.yml up -d
+#   4. 访问：http://服务器IP 或 http://你的域名
+
+services:
+  # ===== Nginx 反向代理 =====
+  nginx:
+    container_name: superbiz-nginx
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - superbiz-network
+
+  # ===== Milvus 依赖：etcd =====
+  etcd:
+    container_name: superbiz-etcd
+    image: quay.io/coreos/etcd:v3.5.18
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - etcd_data:/etcd
+    command: etcd -advertise-client-urls=http://etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - superbiz-network
+
+  # ===== Milvus 依赖：minio =====
+  minio:
+    container_name: superbiz-minio
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    ports:
+      - "9001:9001"
+      - "9000:9000"
+    volumes:
+      - minio_data:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - superbiz-network
+
+  # ===== Milvus 向量数据库 =====
+  milvus:
+    container_name: superbiz-milvus
+    image: milvusdb/milvus:v2.5.10
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    volumes:
+      - milvus_data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 90s
+      timeout: 20s
+      retries: 3
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    depends_on:
+      - etcd
+      - minio
+    restart: unless-stopped
+    networks:
+      - superbiz-network
+
+  # ===== Milvus Web UI (Attu) =====
+  attu:
+    container_name: superbiz-attu
+    image: zilliz/attu:v2.5
+    ports:
+      - "8000:3000"
+    environment:
+      MILVUS_URL: milvus:19530
+    depends_on:
+      milvus:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - superbiz-network
+
+  # ===== CLS MCP 服务 =====
+  mcp-cls:
+    container_name: superbiz-mcp-cls
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # 覆盖默认绑定地址：127.0.0.1 → 0.0.0.0（Docker 内必须）
+    command: >
+      python -c "
+      import sys; sys.path.insert(0, '.')
+      from mcp_servers.cls_server import mcp
+      mcp.run(transport='streamable-http', host='0.0.0.0', port=8003, path='/mcp')
+      "
+    environment:
+      - PYTHONUNBUFFERED=1
+    # FastMCP streamable-http 不响应 GET，用 TCP 端口检测代替
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('localhost',8003)); s.close()\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - superbiz-network
+
+  # ===== Monitor MCP 服务 =====
+  mcp-monitor:
+    container_name: superbiz-mcp-monitor
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: >
+      python -c "
+      import sys; sys.path.insert(0, '.')
+      from mcp_servers.monitor_server import mcp
+      mcp.run(transport='streamable-http', host='0.0.0.0', port=8004, path='/mcp')
+      "
+    environment:
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('localhost',8004)); s.close()\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - superbiz-network
+
+  # ===== FastAPI 主服务 =====
+  web:
+    container_name: superbiz-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - APP_NAME=SuperBizAgent
+      - DEBUG=False
+      - HOST=0.0.0.0
+      - PORT=9900
+      # Milvus 配置（使用 Docker 网络内部地址）
+      - MILVUS_HOST=milvus
+      - MILVUS_PORT=19530
+      - MILVUS_TIMEOUT=10000
+      # MCP 服务配置（使用 Docker 网络内部地址）
+      - MCP_CLS_TRANSPORT=streamable-http
+      - MCP_CLS_URL=http://mcp-cls:8003/mcp
+      - MCP_MONITOR_TRANSPORT=streamable-http
+      - MCP_MONITOR_URL=http://mcp-monitor:8004/mcp
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+      - ./aiops-docs:/app/aiops-docs
+    depends_on:
+      milvus:
+        condition: service_healthy
+      mcp-cls:
+        condition: service_healthy
+      mcp-monitor:
+        condition: service_healthy
+    # 健康检查：/health 在 Milvus 未连接时返回 503，给足够启动时间
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9900/health || curl -sf http://localhost:9900/docs || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - superbiz-network
+
+# ===== 数据卷（持久化存储）=====
+volumes:
+  etcd_data:
+  minio_data:
+  milvus_data:
+
+# ===== 网络 =====
+networks:
+  superbiz-network:
+    name: superbiz-network
+    driver: bridge

@@ -33,6 +33,7 @@
       "width": 800,
       "height": 600
     },
-    "showEdge": false
+    "showEdge": false,
+    "visualEditorEnabled": true
   }
 }

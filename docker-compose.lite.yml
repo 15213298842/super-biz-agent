@@ -1,0 +1,41 @@
+# SuperBizAgent 轻量部署 docker-compose
+# 仅包含 FastAPI 主服务（无 Milvus、无 MCP），适合快速体验
+# RAG 知识库和 AIOps 功能不可用，仅支持基础对话
+# 使用方式：
+#   1. 复制 .env.example 为 .env 并配置 DASHSCOPE_API_KEY
+#   2. 执行：docker compose -f docker-compose.lite.yml up -d
+#   3. 访问：http://localhost:9900
+
+services:
+  web:
+    container_name: superbiz-web-lite
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - APP_NAME=SuperBizAgent
+      - DEBUG=False
+      - HOST=0.0.0.0
+      - PORT=9900
+      # Milvus 留空，RAG 功能不可用
+      - MILVUS_HOST=
+      - MILVUS_PORT=19530
+      # MCP 留空，AIOps 功能不可用
+      - MCP_CLS_TRANSPORT=streamable-http
+      - MCP_CLS_URL=
+      - MCP_MONITOR_TRANSPORT=streamable-http
+      - MCP_MONITOR_URL=
+    env_file:
+      - .env
+    ports:
+      - "9900:9900"
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9900/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped

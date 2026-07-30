@@ -1,0 +1,71 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+*.egg
+*.whl
+.eggs/
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Git
+.git/
+.gitignore
+.github/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+server.log
+mcp_*.log
+
+# PIDs
+*.pid
+
+# Test & coverage
+htmlcov/
+.pytest_cache/
+.coverage
+.coverage.*
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+super_biz_agent_py.egg-info/
+
+# Config (don't include .env in image)
+.env
+.env.local
+
+# Uploads
+uploads/*
+!uploads/.gitkeep
+
+# Codebuddy / Codegraph
+.codebuddy/
+.codegraph/
+
+# Docs (optional, can include if needed)
+# aiops-docs/
+
+# Static dist (use static/ instead)
+dist/
